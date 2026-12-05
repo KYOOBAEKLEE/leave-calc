@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>연차 계산기 2027 · 입사일·회계연도 기준 연차 일수와 연차수당</title>
+<meta name="description" content="입사일만 넣으면 지금 연차가 며칠인지, 다음 연차는 언제 며칠 생기는지 바로 계산합니다. 1년 미만 월차, 회계연도 비례 연차, 미사용 연차수당까지 무료로 확인하세요.">
+<link rel="canonical" href="https://kyoobaeklee.github.io/leave-calc/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="연차 계산기 — 입사일·회계연도 기준, 연차수당까지">
+<meta property="og:description" content="입사일만 넣으면 내 연차 일수와 다음 발생일이 바로 나옵니다.">
+<meta property="og:url" content="https://kyoobaeklee.github.io/leave-calc/">
+<meta property="og:locale" content="ko_KR">
+<style>
+  :root { --c:#1f6feb; --bg:#f6f8fa; --warn:#cf222e; --ok:#1a7f37; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic",sans-serif; background:var(--bg); color:#1f2328; line-height:1.6; }
+  main { max-width:640px; margin:0 auto; padding:16px; }
+  h1 { font-size:1.4rem; margin:8px 0 4px; }
+  h2 { font-size:1.15rem; margin-top:32px; }
+  h3 { font-size:1rem; margin:16px 0 4px; }
+  .card { background:#fff; border:1px solid #d0d7de; border-radius:12px; padding:16px; margin:16px 0; }
+  label { display:block; font-weight:600; margin:12px 0 4px; }
+  input { width:100%; font-size:1.1rem; padding:9px; border:1px solid #d0d7de; border-radius:8px; }
+  .row { display:flex; gap:8px; } .row > div { flex:1; }
+  table { width:100%; border-collapse:collapse; margin-top:12px; }
+  td, th { padding:8px 4px; border-bottom:1px solid #eaeef2; text-align:left; }
+  td:last-child, th:last-child { text-align:right; font-weight:600; }
+  tr.big td { font-size:1.2rem; color:var(--c); }
+  .msg { margin-top:10px; font-weight:600; }
+  .warn { color:var(--warn); } .ok { color:var(--ok); }
+  .sub { color:#59636e; font-size:.9rem; }
+  details { margin-top:12px; } summary { cursor:pointer; color:var(--c); font-weight:600; }
+  a.next { display:block; background:#fff; border:1px solid var(--c); border-radius:12px; padding:12px 16px; margin:8px 0; color:var(--c); font-weight:600; text-decoration:none; }
+  .src { background:#fff8e1; border:1px solid #f0d58c; border-radius:12px; padding:12px 16px; font-size:.9rem; }
+  footer { color:#59636e; font-size:.85rem; margin:32px 0; }
+</style>
+</head>
+<body>
+<main>
+<h1>연차 계산기</h1>
+<p class="sub">입사일만 넣으면 지금 쓸 수 있는 연차와 다음 연차 발생일을 계산합니다. 입사일 기준과 회계연도(1월 1일) 기준을 함께 보여줍니다.</p>
+
+<section class="card" aria-label="연차 계산">
+  <div class="row">
+    <div><label for="join">입사일</label><input id="join" type="date" value="2025-07-01"></div>
+    <div><label for="base">계산 기준일</label><input id="base" type="date"></div>
+  </div>
+  <p class="sub">기준일은 오늘로 채워집니다. 퇴사 예정이면 마지막 근무일을 넣으세요.</p>
+  <table id="out"></table>
+  <p id="msg" class="msg"></p>
+  <details><summary>입사일 기준 연차 발생표 보기</summary><table id="hireTbl"></table></details>
+  <details><summary>회계연도(1월 1일) 기준 발생표 보기</summary><table id="fisTbl"></table></details>
+</section>
+
+<section class="card" aria-label="미사용 연차수당">
+  <h2 style="margin-top:0">미사용 연차수당</h2>
+  <div class="row">
+    <div><label for="unused">남은 연차 (일)</label><input id="unused" type="number" inputmode="decimal" min="0" step="0.5" value="5"></div>
+    <div><label for="hourly">시급 (원)</label><input id="hourly" type="number" inputmode="numeric" min="0" step="10" value="10700"></div>
+  </div>
+  <label for="hours">하루 소정근로시간</label><input id="hours" type="number" inputmode="numeric" min="1" max="8" step="1" value="8">
+  <p class="sub">시급 기본값은 2027년 최저시급 10,700원입니다. 월급제라면 통상 월급 ÷ 209시간으로 시급을 구하세요.</p>
+  <table><tr class="big"><td>예상 연차수당 (세전)</td><td id="payOut"></td></tr></table>
+</section>
+
+<a class="next" href="/severance-calc/">퇴사 예정이라면 → 퇴직금 계산기 (연차수당 반영)</a>
+<a class="next" href="/salary-calc/">이번 달 월급 실수령액 → 연봉 실수령액 계산기</a>
+
+<article>
+<h2>연차는 어떻게 생기나요</h2>
+<p>연차 유급휴가는 근로기준법 제60조가 정합니다. 핵심은 세 줄입니다. 첫째, 입사 후 1년이 안 된 동안에는 한 달을 빠짐없이 출근할 때마다 하루씩 생깁니다. 이렇게 흔히 "월차"라고 부르는 휴가는 최대 11일까지 쌓입니다. 둘째, 1년 동안 80% 이상 출근하면 15일이 생깁니다. 셋째, 3년 이상 일하면 최초 1년을 넘는 근속 2년마다 하루씩 늘어나 최대 25일까지 받습니다. 그래서 근속 1~2년은 15일, 3~4년은 16일, 5~6년은 17일, 21년 이상은 25일입니다.</p>
+<p>연차가 "생기는 날"도 중요합니다. 대법원은 2021년 판결(2021다227100)에서 1년 근로를 마친 <b>다음 날</b>에 15일의 연차가 생긴다고 봤고, 고용노동부도 같은 해 12월 해석을 바꿨습니다. 예를 들어 2026년 1월 2일에 입사했다면 2027년 1월 1일까지 일하고 그만두면 15일은 생기지 않고, 1월 2일에도 근로관계가 이어져야 15일이 생깁니다. 1년 계약직이 딱 1년 일하고 끝나면 받을 수 있는 연차수당은 월차 최대 11일분입니다. 이 계산기는 이 기준을 그대로 따릅니다.</p>
+<h3>입사일 기준과 회계연도 기준</h3>
+<p>법의 원칙은 직원마다 각자의 입사일을 기준으로 세는 방식입니다. 다만 직원이 많은 회사는 관리를 쉽게 하려고 모두를 1월 1일(회계연도 시작일)에 맞춰 연차를 주기도 하고, 행정해석도 이를 허용합니다. 이 경우 입사한 해의 근무 일수만큼 15일을 나눠 다음 해 1월 1일에 먼저 주고(비례 연차), 그다음 해부터 15일을 줍니다. 회사마다 소수점을 올림하거나 반올림하는 방식이 달라서 계산기에는 소수 둘째 자리까지 보여줍니다. 회계연도 기준이 입사일 기준보다 근로자에게 불리하면 퇴사할 때 입사일 기준으로 다시 따져 부족분을 정산하는 것이 원칙이니, 두 방식 결과를 함께 확인해 두세요.</p>
+<h3>연차수당은 얼마일까</h3>
+<p>1년 동안 쓰지 못한 연차는 사라지는 대신 수당으로 받을 수 있습니다(회사가 법에 따른 사용 촉진 절차를 밟았다면 예외). 계산은 "남은 일수 × 하루치 통상임금"이고, 하루치는 보통 시급 × 하루 소정근로시간(대개 8시간)입니다. 2027년 최저시급 10,700원이라면 하루치는 85,600원, 5일이면 428,000원입니다. 퇴사하는 해에 받은 연차수당은 퇴직금 평균임금에도 일부(3/12) 들어가니 퇴직금 계산기에 함께 넣어 보세요.</p>
+
+<h2>계산 예시</h2>
+<ul>
+  <li><b>2026년 3월 1일 입사, 2026년 12월 6일 기준</b>: 4월 1일부터 12월 1일까지 매달 1일씩 9일. 다음 15일은 2027년 3월 1일에 생깁니다.</li>
+  <li><b>2020년 3월 1일 입사, 2026년 12월 6일 기준</b>: 2026년 3월 1일에 근속 6년이 되어 17일. 2027년 3월 1일에는 근속 7년으로 18일입니다.</li>
+  <li><b>2025년 7월 1일 입사, 회계연도 기준</b>: 2025년 근무 184일 → 2026년 1월 1일에 15 × 184 ÷ 365 = 7.56일. 2027년·2028년 1월 1일 15일, 2029년 16일. 별도로 입사 첫해 월차 최대 11일이 생깁니다.</li>
+</ul>
+
+<h2>자주 묻는 질문</h2>
+<h3>5인 미만 회사도 연차가 있나요?</h3>
+<p>상시 근로자 5명 미만 사업장에는 연차 규정이 적용되지 않습니다. 회사 취업규칙이나 근로계약서에 따로 정해 두었다면 그에 따릅니다.</p>
+<h3>주 15시간 미만 알바도 연차가 생기나요?</h3>
+<p>4주 평균 주 15시간 미만 일하는 초단시간 근로자는 연차 대상이 아닙니다. 주 15시간 이상이지만 정규직보다 짧게 일한다면 근로시간 비율만큼 시간 단위로 줄여서 계산합니다. 이 계산기는 주 40시간 기준입니다.</p>
+<h3>입사 첫해에 쓴 월차를 다음 해 15일에서 빼나요?</h3>
+<p>아니요. 예전에는 뺐지만 2018년 5월 29일부터 그 조항이 삭제되어, 첫해 월차 11일과 2년차 15일을 따로 받습니다.</p>
+<h3>육아휴직이나 산재 기간은 결근인가요?</h3>
+<p>업무상 부상·질병 휴업, 출산전후휴가, 육아휴직, 육아기·임신기 근로시간 단축으로 줄어든 시간은 출근한 것으로 봅니다(제60조 ⑥).</p>
+<h3>반차나 시간 단위로 쓸 수 있나요?</h3>
+<p>지금은 회사 규정과 합의에 따라 반차를 씁니다. 2026년 법 개정으로 2027년 6월 10일부터 연차를 나눠 쓰는 근거가 생기며, 세부 단위는 시행령으로 정해질 예정입니다.</p>
+
+<div class="src">
+  <b>적용 기준</b>: 근로기준법 제60조 (법률 제21533호, 2026-04-07 개정·2026-10-08 시행), 대법원 2021. 10. 14. 선고 2021다227100 판결, 2027년 최저임금 시급 10,700원(고용노동부 고시)<br>
+  <b>출처</b>: <a href="https://www.law.go.kr/법령/근로기준법/제60조" rel="nofollow">국가법령정보센터 근로기준법 제60조</a> · <a href="https://www.moel.go.kr/news/enews/report/enewsView.do?news_seq=13052" rel="nofollow">고용노동부</a><br>
+  <b>최종 확인일</b>: 2026-12-06
+</div>
+
+<h2>다른 계산기</h2>
+<a class="next" href="/alba-calc/">알바 주휴수당·월급 계산기 (2027 최저시급)</a>
+<a class="next" href="/">계산기 모음 전체 보기</a>
+</article>
+
+<footer>
+  이 계산기는 1년 80% 이상 출근, 주 40시간 근무를 전제로 한 참고용입니다. 결근·휴직·단시간 근로, 회사 규정에 따라 실제 일수는 다를 수 있습니다.
+</footer>
+</main>
+<img src="https://hits.sh/kyoobaeklee.github.io/leave-calc.svg" alt="" width="1" height="1" style="position:absolute;left:-9999px">
+<script src="leave.js"></script>
+<script>
+var $ = function (id) { return document.getElementById(id); };
+var dd = function (n) { return (Math.round(n * 100) / 100).toLocaleString('ko-KR') + '일'; };
+var rowsHtml = function (rows) { return rows.map(function (x) { return '<tr' + (x[2] ? ' class="big"' : '') + '><td>' + x[0] + '</td><td>' + x[1] + '</td></tr>'; }).join(''); };
+var t = new Date(); $('base').value = iso(Date.UTC(t.getFullYear(), t.getMonth(), t.getDate()));
+function render() {
+  var msg = $('msg');
+  if (!$('join').value || !$('base').value || d($('base').value) < d($('join').value)) {
+    $('out').innerHTML = ''; msg.textContent = '입사일과 기준일을 확인하세요 (기준일이 입사일보다 앞설 수 없습니다).'; msg.className = 'msg warn'; return;
+  }
+  var r = calcLeave($('join').value, $('base').value), rows = [['근속 일수', r.serviceDays.toLocaleString() + '일']];
+  if (!r.firstYearDone) rows.push(['1년 미만 월차 (지금까지)', r.monthlyEarned + '일 / 최대 11일', 1]);
+  else rows.push(['입사일 기준 이번 연차', r.hireNow.days + '일 (근속 ' + r.hireNow.years + '년, ' + r.hireNow.date + ' 발생)', 1]);
+  rows.push(['다음 연차 (입사일 기준)', r.hireNext.date + ' · ' + r.hireNext.days + '일']);
+  rows.push(['회계연도 기준 이번 연차', r.fiscalNow ? dd(r.fiscalNow.days) + ' (' + r.fiscalNow.date + ')' : '아직 없음 (월차만)']);
+  rows.push(['다음 연차 (회계연도 기준)', r.fiscalNext.date + ' · ' + dd(r.fiscalNext.days)]);
+  $('out').innerHTML = rowsHtml(rows);
+  if (!r.firstYearDone) { msg.textContent = '입사 1년이 되는 날까지 일하고 그다음 날(' + r.oneYear + ')에도 재직 중이어야 15일이 생깁니다.'; msg.className = 'msg ok'; }
+  else { msg.textContent = '쓰지 못한 연차는 발생일로부터 1년이 지나면 사라지고, 그 대신 수당을 청구할 수 있습니다.'; msg.className = 'msg ok'; }
+  $('hireTbl').innerHTML = '<tr><th>발생일</th><th>일수</th></tr>' + r.monthly.map(function (g) { return '<tr><td>' + g.date + ' (월차)</td><td>1일</td></tr>'; }).join('') +
+    r.hire.slice(0, 22).map(function (g) { return '<tr><td>' + g.date + ' (근속 ' + g.years + '년)</td><td>' + g.days + '일</td></tr>'; }).join('');
+  $('fisTbl').innerHTML = '<tr><th>발생일</th><th>일수</th></tr>' + r.fiscal.slice(0, 22).map(function (g) { return '<tr><td>' + g.date + (g.prorate ? ' (비례: 15×' + g.worked + '÷' + g.yearLen + ')' : '') + '</td><td>' + dd(g.days) + '</td></tr>'; }).join('') +
+    '<tr><td colspan="2" class="sub">입사 첫해 월차(최대 11일)는 입사일 기준과 같이 매달 따로 생깁니다.</td></tr>';
+}
+function renderPay() { $('payOut').textContent = leavePay(+$('unused').value || 0, +$('hourly').value || 0, +$('hours').value || 8).toLocaleString('ko-KR') + '원'; }
+['join', 'base'].forEach(function (id) { $(id).addEventListener('input', render); });
+['unused', 'hourly', 'hours'].forEach(function (id) { $(id).addEventListener('input', renderPay); });
+render(); renderPay();
+</script>
+<p style="text-align:center;font-size:.85rem;color:#666;margin:32px 0 16px"><a href="/about.html">사이트 소개·문의</a> · <a href="/privacy.html">개인정보처리방침</a></p>
+</body>
+</html>
