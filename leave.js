@@ -78,5 +78,18 @@ if (typeof require !== 'undefined' && require.main === module) {
   a.strictEqual(calcLeave('2025-01-01', '2026-12-06').fiscalNow.days, 15);
   // 수당: 5일 × 10,700원 × 8시간 = 428,000원 (2027 최저시급)
   a.strictEqual(leavePay(5, 10700), 428000);
+  // 본문 '2027년 1월 1일 비례 연차표'·사례·수당표 (plan 99, 2026-12-23)
+  [['2026-01-02', 364, 14.96, 11], ['2026-02-01', 334, 13.73, 11], ['2026-03-01', 306, 12.58, 10], ['2026-04-01', 275, 11.3, 9], ['2026-05-01', 245, 10.07, 8], ['2026-06-01', 214, 8.79, 7],
+   ['2026-07-01', 184, 7.56, 6], ['2026-08-01', 153, 6.29, 5], ['2026-09-01', 122, 5.01, 4], ['2026-10-01', 92, 3.78, 3], ['2026-11-01', 61, 2.51, 2], ['2026-12-01', 31, 1.27, 1]]
+    .forEach(function (x) { var q = calcLeave(x[0], '2027-01-01'); a.deepStrictEqual([q.fiscal[0].worked, q.fiscal[0].days, q.monthlyEarned], [x[1], x[2], x[3]], x[0]); });
+  r = calcLeave('2026-04-01', '2027-12-31');
+  a.deepStrictEqual([r.monthlyEarned, r.hireNow.date, r.hireNow.days, r.fiscal[0].days, r.fiscalNext.date, r.fiscalNext.days], [11, '2027-04-01', 15, 11.3, '2028-01-01', 15]);
+  a.strictEqual(Math.round((11 + 15 - (11 + 11.3)) * 100) / 100, 3.7);
+  var hp = 3000000 / 209;
+  a.deepStrictEqual([1, 3, 5, 10, 15].map(function (n) { return [leavePay(n, 10700), leavePay(n, hp)]; }),
+    [[85600, 114833], [256800, 344498], [428000, 574163], [856000, 1148325], [1284000, 1722488]]);
+  var html = require('fs').readFileSync(require('path').join(__dirname, 'index.html'), 'utf8');
+  ['14.96일', '13.73일', '12.58일', '11.30일', '10.07일', '8.79일', '7.56일', '6.29일', '5.01일', '3.78일', '2.51일', '1.27일', '22.30일', '3.70일', '14,354원', '114,833', '344,498', '574,163', '1,148,325', '1,722,488', '1,284,000']
+    .forEach(function (n) { a.ok(html.indexOf(n) >= 0, '본문 숫자 ' + n); });
   console.log('ok 연차 검증 통과');
 }
